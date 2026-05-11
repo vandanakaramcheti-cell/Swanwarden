@@ -1,0 +1,1418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SwanWarden — Startup Registration Portal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<!-- EmailJS for email notifications -->
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --accent: oklch(0.52 0.14 162);
+    --accent-light: oklch(0.94 0.06 162);
+    --accent-mid: oklch(0.68 0.11 162);
+    --navy: oklch(0.22 0.04 255);
+    --muted: oklch(0.52 0.015 255);
+    --border: oklch(0.9 0.01 255);
+    --bg: oklch(0.975 0.008 255);
+    --error: oklch(0.55 0.18 25);
+    --error-light: oklch(0.97 0.04 25);
+    --success: oklch(0.52 0.14 162);
+    --success-light: oklch(0.94 0.06 162);
+  }
+
+  body {
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    min-height: 100vh;
+    color: var(--navy);
+  }
+
+  /* Top bar */
+  .top-bar {
+    width: 100%;
+    background: white;
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--navy);
+    letter-spacing: -0.3px;
+  }
+  .brand-swan { font-size: 22px; }
+  .top-bar-label { font-size: 13px; color: var(--muted); font-weight: 400; }
+
+  /* Main container */
+  .app-container {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  /* Configuration Banner */
+  .config-banner {
+    background: linear-gradient(135deg, #fff3cd 0%, #ffe8a1 100%);
+    border: 1px solid #ffc107;
+    border-radius: 10px;
+    padding: 16px 24px;
+    margin-bottom: 32px;
+    display: flex;
+    align-items: start;
+    gap: 12px;
+  }
+  .config-banner-icon { font-size: 24px; flex-shrink: 0; }
+  .config-banner-content { flex: 1; }
+  .config-banner-title { font-size: 14px; font-weight: 600; color: #856404; margin-bottom: 4px; }
+  .config-banner-text { font-size: 13px; color: #856404; line-height: 1.5; }
+  .config-banner-link { color: #0066cc; text-decoration: none; font-weight: 600; }
+  .config-banner-link:hover { text-decoration: underline; }
+
+  /* Stepper */
+  .stepper-container { margin-bottom: 32px; }
+  .stepper {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .step-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    position: relative;
+  }
+  .step-circle {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 600;
+    background: white;
+    border: 2px solid var(--border);
+    color: var(--muted);
+    transition: all 0.25s;
+    position: relative;
+    z-index: 2;
+  }
+  .step-item.active .step-circle {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: white;
+    box-shadow: 0 0 0 4px var(--accent-light);
+  }
+  .step-item.completed .step-circle {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: white;
+  }
+  .step-item.clickable .step-circle {
+    cursor: pointer;
+  }
+  .step-item.clickable .step-circle:hover {
+    border-color: var(--accent-mid);
+    transform: scale(1.05);
+  }
+  .step-label {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 500;
+    text-align: center;
+  }
+  .step-item.active .step-label {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .step-connector {
+    position: absolute;
+    top: 20px;
+    left: 50%;
+    width: 100%;
+    height: 2px;
+    background: var(--border);
+    z-index: 1;
+  }
+  .step-connector.active {
+    background: var(--accent);
+  }
+
+  /* Progress bar */
+  .progress-bar {
+    width: 100%;
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.3s ease;
+  }
+
+  /* Card */
+  .card {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    overflow: hidden;
+  }
+  .card-header {
+    padding: 32px 40px 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  .card-header-eyebrow {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .card-header h2 {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--navy);
+    letter-spacing: -0.4px;
+  }
+  .card-header p {
+    font-size: 14px;
+    color: var(--muted);
+    margin-top: 4px;
+    line-height: 1.5;
+  }
+  .card-body {
+    padding: 32px 40px;
+  }
+  .card-footer {
+    padding: 20px 40px;
+    border-top: 1px solid var(--border);
+    background: oklch(0.985 0.005 255);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+
+  /* Form elements */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px 24px;
+  }
+  .form-grid .full { grid-column: 1 / -1; }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .field label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--navy);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .req {
+    color: var(--accent);
+    font-size: 14px;
+    line-height: 1;
+  }
+  .field-hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+    line-height: 1.4;
+  }
+  .field-error {
+    font-size: 12px;
+    color: var(--error);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 2px;
+  }
+
+  input[type="text"],
+  input[type="email"],
+  input[type="tel"],
+  input[type="url"],
+  input[type="number"],
+  select,
+  textarea {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    color: var(--navy);
+    background: white;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color 0.18s, box-shadow 0.18s;
+    width: 100%;
+    line-height: 1.5;
+  }
+  input::placeholder, textarea::placeholder { color: oklch(0.72 0.01 255); }
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-light);
+  }
+  input.err, select.err, textarea.err {
+    border-color: var(--error);
+    box-shadow: 0 0 0 3px var(--error-light);
+  }
+  textarea { resize: vertical; min-height: 96px; }
+
+  .select-wrap { position: relative; }
+  .select-wrap::after {
+    content: '';
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 0; height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 5px solid var(--muted);
+    pointer-events: none;
+  }
+
+  .char-count {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: right;
+    margin-top: 2px;
+  }
+  .char-count.warn { color: oklch(0.58 0.15 50); }
+
+  /* Buttons */
+  .btn {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    border: none;
+    border-radius: 8px;
+    padding: 11px 28px;
+    cursor: pointer;
+    transition: all 0.18s;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    letter-spacing: 0.1px;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+  }
+  .btn-primary:hover { 
+    background: oklch(0.46 0.14 162); 
+    transform: translateY(-1px); 
+    box-shadow: 0 4px 12px oklch(0.52 0.14 162 / 0.3); 
+  }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1.5px solid var(--border);
+  }
+  .btn-ghost:hover { 
+    background: var(--bg); 
+    color: var(--navy); 
+    border-color: oklch(0.8 0.01 255); 
+  }
+  .btn:disabled { 
+    opacity: 0.5; 
+    cursor: not-allowed; 
+    transform: none !important; 
+    box-shadow: none !important; 
+  }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 10px;
+    padding: 28px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: white;
+    position: relative;
+  }
+  .upload-zone:hover { 
+    border-color: var(--accent); 
+    background: var(--accent-light); 
+  }
+  .upload-zone input[type="file"] { 
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%; 
+  }
+  .upload-icon { font-size: 28px; margin-bottom: 8px; display: block; }
+  .upload-zone p { font-size: 14px; color: var(--muted); line-height: 1.5; }
+  .upload-zone strong { color: var(--accent); cursor: pointer; }
+  .upload-section { display: flex; flex-direction: column; gap: 16px; }
+  .upload-label { 
+    font-size: 13px; 
+    font-weight: 600; 
+    color: var(--navy); 
+    margin-bottom: 4px; 
+    display: flex; 
+    align-items: center; 
+    gap: 6px; 
+  }
+  .upload-label .badge { 
+    font-size: 10px; 
+    font-weight: 600; 
+    padding: 2px 7px; 
+    border-radius: 20px; 
+    background: var(--accent-light); 
+    color: var(--accent); 
+    letter-spacing: 0.4px; 
+    text-transform: uppercase; 
+  }
+  .upload-label .badge-opt { 
+    background: oklch(0.93 0.01 255); 
+    color: var(--muted); 
+  }
+
+  .file-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+  .file-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: oklch(0.96 0.02 162);
+    padding: 10px 14px;
+    border-radius: 8px;
+  }
+  .file-name { flex: 1; font-size: 13px; font-weight: 500; color: var(--navy); }
+  .file-size { font-size: 12px; color: var(--muted); }
+  .file-remove {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 16px;
+    padding: 4px 8px;
+    transition: color 0.2s;
+  }
+  .file-remove:hover { color: var(--error); }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--navy);
+    color: white;
+    padding: 14px 20px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    font-size: 14px;
+    z-index: 1000;
+    animation: slideIn 0.3s;
+  }
+  @keyframes slideIn {
+    from { transform: translateY(100px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  /* Success screen */
+  .success-screen {
+    text-align: center;
+    padding: 60px 40px;
+  }
+  .success-icon {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: var(--success);
+    color: white;
+    font-size: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 24px;
+  }
+  .success-screen h2 {
+    font-size: 28px;
+    color: var(--navy);
+    margin-bottom: 12px;
+  }
+  .success-screen p {
+    font-size: 15px;
+    color: var(--muted);
+    line-height: 1.6;
+    max-width: 500px;
+    margin: 0 auto;
+  }
+  .tracking-id {
+    background: var(--success-light);
+    color: var(--success);
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    margin: 24px auto;
+    max-width: 400px;
+  }
+  .tracking-id span {
+    font-family: ui-monospace, monospace;
+    font-size: 16px;
+  }
+
+  /* Loading spinner */
+  .loading-spinner {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .card-header, .card-body, .card-footer { padding: 24px; }
+    .app-container { padding: 24px 16px; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+// ============================================================================
+// EMAIL CONFIGURATION - UPDATE THESE VALUES
+// ============================================================================
+const EMAIL_CONFIG = {
+  // Get these from https://www.emailjs.com/ (FREE account)
+  SERVICE_ID: 'service_h9nz20i',      // e.g., 'service_abc123'
+  ADMIN_TEMPLATE_ID: 'template_n5bj6t5',  // Template for admin notification
+  USER_TEMPLATE_ID: 'template_no018mo',    // Template for user confirmation
+  PUBLIC_KEY: 'jQnSCIYYBlPDvCVbL',      // e.g., 'user_xyz789'
+  
+  // Your admin email (where you'll receive notifications)
+  ADMIN_EMAIL: 'vandana@inovationscaleup.com'
+};
+
+// Initialize EmailJS
+if (window.emailjs && EMAIL_CONFIG.PUBLIC_KEY !== 'YOUR_PUBLIC_KEY') {
+  emailjs.init(EMAIL_CONFIG.PUBLIC_KEY);
+}
+
+const STEPS = [
+  { id: 'company', label: 'Company Info' },
+  { id: 'founder', label: 'Founder Details' },
+  { id: 'startup', label: 'About Startup' },
+  { id: 'documents', label: 'Documents' },
+];
+
+// ============================================================================
+// COMPONENTS
+// ============================================================================
+
+function Field({ label, required, hint, error, children }) {
+  return (
+    <div className="field">
+      <label>{label}{required && <span className="req">*</span>}</label>
+      {children}
+      {hint && !error && <p className="field-hint">{hint}</p>}
+      {error && <p className="field-error">⚠ {error}</p>}
+    </div>
+  );
+}
+
+function CharTextarea({ value, onChange, max = 400, placeholder, className }) {
+  const pct = value.length / max;
+  return (
+    <div>
+      <textarea 
+        value={value} 
+        onChange={onChange} 
+        placeholder={placeholder} 
+        className={className} 
+        maxLength={max} 
+      />
+      <div className={`char-count${pct > 0.85 ? ' warn' : ''}`}>
+        {value.length}/{max}
+      </div>
+    </div>
+  );
+}
+
+function UploadZone({ label, hint, badge, files, onAdd, onRemove }) {
+  const inputRef = useRef();
+
+  const handleFiles = (newFiles) => {
+    const arr = Array.from(newFiles).map(f => ({ 
+      name: f.name, 
+      size: f.size,
+      file: f 
+    }));
+    onAdd(arr);
+  };
+
+  return (
+    <div className="upload-section">
+      <div className="upload-label">
+        {label}
+        <span className={`badge${badge === 'optional' ? ' badge-opt' : ''}`}>
+          {badge === 'optional' ? 'Optional' : 'Required'}
+        </span>
+      </div>
+      <div 
+        className="upload-zone" 
+        onClick={() => inputRef.current.click()}
+      >
+        <input 
+          ref={inputRef} 
+          type="file" 
+          multiple 
+          onChange={e => handleFiles(e.target.files)} 
+          onClick={e => e.stopPropagation()} 
+        />
+        <span className="upload-icon">📂</span>
+        <p><strong>Click to upload</strong> or drag and drop</p>
+        <p><small style={{color:'var(--muted)'}}>{hint}</small></p>
+      </div>
+      {files.length > 0 && (
+        <div className="file-list">
+          {files.map((f, i) => (
+            <div className="file-item" key={i}>
+              <span style={{fontSize:18}}>📄</span>
+              <span className="file-name">{f.name}</span>
+              <span className="file-size">{(f.size / 1024).toFixed(0)} KB</span>
+              <button 
+                className="file-remove" 
+                onClick={() => onRemove(i)} 
+                title="Remove"
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Step 1: Company Information
+function StepCompanyInfo({ data, setData, errors }) {
+  return (
+    <div className="form-grid">
+      <div className="full">
+        <Field label="Company Name" required error={errors.companyName}>
+          <input 
+            type="text" 
+            value={data.companyName} 
+            placeholder="e.g. Acme Technologies"
+            className={errors.companyName ? 'err' : ''}
+            onChange={e => setData(d => ({...d, companyName: e.target.value}))} 
+          />
+        </Field>
+      </div>
+      <Field label="Industry" required error={errors.industry}>
+        <div className="select-wrap">
+          <select 
+            value={data.industry} 
+            className={errors.industry ? 'err' : ''}
+            onChange={e => setData(d => ({...d, industry: e.target.value}))}
+          >
+            <option value="">Select industry</option>
+            {['Healthcare','Fintech','EdTech','SaaS','E-commerce','Climate Tech','Logistics','AI / ML','Cybersecurity','Consumer','Other'].map(i =>
+              <option key={i} value={i}>{i}</option>
+            )}
+          </select>
+        </div>
+      </Field>
+      <Field label="Founded Year" required error={errors.foundedYear}>
+        <input 
+          type="number" 
+          value={data.foundedYear} 
+          placeholder="e.g. 2023" 
+          min="1900" 
+          max="2026"
+          className={errors.foundedYear ? 'err' : ''}
+          onChange={e => setData(d => ({...d, foundedYear: e.target.value}))} 
+        />
+      </Field>
+      <Field label="Website" hint="Include https://">
+        <input 
+          type="url" 
+          value={data.website} 
+          placeholder="https://yourcompany.com"
+          onChange={e => setData(d => ({...d, website: e.target.value}))} 
+        />
+      </Field>
+      <Field label="Team Size" required error={errors.teamSize}>
+        <div className="select-wrap">
+          <select 
+            value={data.teamSize} 
+            className={errors.teamSize ? 'err' : ''}
+            onChange={e => setData(d => ({...d, teamSize: e.target.value}))}
+          >
+            <option value="">Select team size</option>
+            {['1 (Solo founder)','2–5 employees','6–15 employees','16–50 employees','51–200 employees','200+ employees'].map(s =>
+              <option key={s} value={s}>{s}</option>
+            )}
+          </select>
+        </div>
+      </Field>
+      <Field label="Stage" required error={errors.stage}>
+        <div className="select-wrap">
+          <select 
+            value={data.stage} 
+            className={errors.stage ? 'err' : ''}
+            onChange={e => setData(d => ({...d, stage: e.target.value}))}
+          >
+            <option value="">Select stage</option>
+            {['Idea / Pre-seed','Seed','Series A','Series B+','Revenue-generating','Bootstrapped'].map(s =>
+              <option key={s} value={s}>{s}</option>
+            )}
+          </select>
+        </div>
+      </Field>
+      <Field label="Are you incubated?" required error={errors.incubated}>
+        <div className="select-wrap">
+          <select 
+            value={data.incubated || ''} 
+            className={errors.incubated ? 'err' : ''}
+            onChange={e => setData(d => ({...d, incubated: e.target.value}))}
+          >
+            <option value="">Select</option>
+            <option value="Yes">Yes</option>
+            <option value="No">No</option>
+          </select>
+        </div>
+      </Field>
+      <div className="full" style={{ display: 'grid', gridTemplateColumns: '140px 1fr', gap: 12, alignItems: 'start' }}>
+        <Field label="Currency">
+          <div className="select-wrap">
+            <select 
+              value={data.grantsCurrency || 'USD'}
+              onChange={e => setData(d => ({...d, grantsCurrency: e.target.value}))}
+            >
+              <option value="USD">USD</option>
+              <option value="INR">INR</option>
+              <option value="EUR">EUR</option>
+            </select>
+          </div>
+        </Field>
+        <Field label="Total Grants Received" hint="Amount received through grants">
+          <input 
+            type="text" 
+            value={data.grants || ''} 
+            placeholder="e.g. 50000"
+            onChange={e => setData(d => ({...d, grants: e.target.value}))} 
+          />
+        </Field>
+      </div>
+      <div className="full" style={{ display: 'grid', gridTemplateColumns: '140px 1fr', gap: 12, alignItems: 'start' }}>
+        <Field label="Currency">
+          <div className="select-wrap">
+            <select 
+              value={data.investmentCurrency || 'USD'}
+              onChange={e => setData(d => ({...d, investmentCurrency: e.target.value}))}
+            >
+              <option value="USD">USD</option>
+              <option value="INR">INR</option>
+              <option value="EUR">EUR</option>
+            </select>
+          </div>
+        </Field>
+        <Field label="External Investment" hint="Angel, VC, and other equity investments">
+          <input 
+            type="text" 
+            value={data.externalInvestment || ''} 
+            placeholder="e.g. 500000"
+            onChange={e => setData(d => ({...d, externalInvestment: e.target.value}))} 
+          />
+        </Field>
+      </div>
+    </div>
+  );
+}
+
+// Step 2: Founder Details
+function StepFounderDetails({ data, setData, errors }) {
+  return (
+    <div className="form-grid">
+      <div className="full">
+        <Field label="Full Name" required error={errors.fullName}>
+          <input 
+            type="text" 
+            value={data.fullName} 
+            placeholder="e.g. Jane Doe"
+            className={errors.fullName ? 'err' : ''}
+            onChange={e => setData(d => ({...d, fullName: e.target.value}))} 
+          />
+        </Field>
+      </div>
+      <Field label="Email Address" required error={errors.email}
+        hint="We'll send confirmation to this email">
+        <input 
+          type="email" 
+          value={data.email} 
+          placeholder="jane@company.com"
+          className={errors.email ? 'err' : ''}
+          onChange={e => setData(d => ({...d, email: e.target.value}))} 
+        />
+      </Field>
+      <Field label="Phone Number" hint="Include country code">
+        <input 
+          type="tel" 
+          value={data.phone} 
+          placeholder="+91 98765 43210"
+          onChange={e => setData(d => ({...d, phone: e.target.value}))} 
+        />
+      </Field>
+      <div className="full">
+        <Field label="Role / Title" required error={errors.role}>
+          <div style={{ display: 'flex', gap: 16, marginTop: 6 }}>
+            {['Founder / Co-founder', 'CXO', 'Other'].map(r => (
+              <label key={r} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 14, fontWeight: 500, color: 'var(--navy)' }}>
+                <input 
+                  type="radio" 
+                  name="role" 
+                  value={r} 
+                  checked={data.role === r}
+                  onChange={e => setData(d => ({...d, role: e.target.value}))}
+                  style={{ width: 18, height: 18, cursor: 'pointer', accentColor: 'var(--accent)' }} 
+                />
+                {r}
+              </label>
+            ))}
+          </div>
+        </Field>
+      </div>
+      <div className="full">
+        <Field label="LinkedIn Profile" hint="Optional — helps us verify your profile">
+          <input 
+            type="url" 
+            value={data.linkedin} 
+            placeholder="https://linkedin.com/in/yourprofile"
+            onChange={e => setData(d => ({...d, linkedin: e.target.value}))} 
+          />
+        </Field>
+      </div>
+    </div>
+  );
+}
+
+// Step 3: About Startup
+function StepAboutStartup({ data, setData, errors }) {
+  return (
+    <div className="form-grid">
+      <div className="full">
+        <Field label="Elevator Pitch" required error={errors.pitch}
+          hint="What does your company do? (2–3 sentences)">
+          <CharTextarea 
+            value={data.pitch} 
+            max={280}
+            className={errors.pitch ? 'err' : ''}
+            placeholder="We help [who] to [do what] by [how], unlike [alternatives]."
+            onChange={e => setData(d => ({...d, pitch: e.target.value}))} 
+          />
+        </Field>
+      </div>
+      <div className="full">
+        <Field label="Customer Persona" required error={errors.customer}
+          hint="Describe your ideal customer — who they are, their role, and what they care about">
+          <CharTextarea 
+            value={data.customer || ''} 
+            max={300}
+            className={errors.customer ? 'err' : ''}
+            placeholder="e.g. COO / Operations Manager at mid-market SaaS companies with 50–500 employees whose ops teams struggle with manual reporting..."
+            onChange={e => setData(d => ({...d, customer: e.target.value}))} 
+          />
+        </Field>
+      </div>
+      <div className="full">
+        <Field label="Problem You're Solving" required error={errors.problem}>
+          <CharTextarea 
+            value={data.problem} 
+            max={400}
+            className={errors.problem ? 'err' : ''}
+            placeholder="Describe the core pain point your startup addresses..."
+            onChange={e => setData(d => ({...d, problem: e.target.value}))} 
+          />
+        </Field>
+      </div>
+      <div className="full">
+        <Field label="Target Market" required error={errors.market}>
+          <CharTextarea 
+            value={data.market} 
+            max={300}
+            className={errors.market ? 'err' : ''}
+            placeholder="Who are your primary customers? Size and description of addressable market..."
+            onChange={e => setData(d => ({...d, market: e.target.value}))} 
+          />
+        </Field>
+      </div>
+      <Field label="Revenue Model" hint="How do you get revenue?">
+        <div className="select-wrap">
+          <select 
+            value={data.revenueModel || ''}
+            onChange={e => setData(d => ({...d, revenueModel: e.target.value}))}
+          >
+            <option value="">Select model</option>
+            {['SaaS / Subscription','Marketplace','Advertising','Services / Product Sales (Transaction)','Licensing','Other'].map(m =>
+              <option key={m} value={m}>{m}</option>
+            )}
+          </select>
+        </div>
+      </Field>
+      <div className="full" style={{ display: 'grid', gridTemplateColumns: '140px 1fr', gap: 12, alignItems: 'start' }}>
+        <Field label="Currency">
+          <div className="select-wrap">
+            <select 
+              value={data.currency || 'USD'}
+              onChange={e => setData(d => ({...d, currency: e.target.value}))}
+            >
+              <option value="USD">USD</option>
+              <option value="INR">INR</option>
+              <option value="EUR">EUR</option>
+            </select>
+          </div>
+        </Field>
+        <Field label="Annual Recurring Revenue (ARR)" hint="Leave blank if pre-revenue">
+          <input 
+            type="text" 
+            value={data.arr || ''} 
+            placeholder="e.g. 50000"
+            onChange={e => setData(d => ({...d, arr: e.target.value}))} 
+          />
+        </Field>
+      </div>
+    </div>
+  );
+}
+
+// Step 4: Documents
+function StepDocuments({ data, setData }) {
+  const addFiles = (key, newFiles) => {
+    setData(d => ({ ...d, [key]: [...(d[key] || []), ...newFiles] }));
+  };
+  const removeFile = (key, idx) => {
+    setData(d => ({ ...d, [key]: d[key].filter((_, i) => i !== idx) }));
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
+      <UploadZone 
+        label="Financial Statements (All Available Years)" 
+        hint="PDF or Excel · Max 10 MB each · Upload as many as you have"
+        badge="optional" 
+        files={data.financials || []}
+        onAdd={f => addFiles('financials', f)} 
+        onRemove={i => removeFile('financials', i)} 
+      />
+      <UploadZone 
+        label="Investor Pitch Deck" 
+        hint="PDF or PowerPoint · Max 10 MB"
+        badge="required" 
+        files={data.pitchDeck || []}
+        onAdd={f => addFiles('pitchDeck', f)} 
+        onRemove={i => removeFile('pitchDeck', i)} 
+      />
+      <UploadZone 
+        label="Customer Pitch Deck" 
+        hint="Deck you use for customer-facing sales conversations · PDF or PowerPoint · Max 10 MB"
+        badge="required" 
+        files={data.customerDeck || []}
+        onAdd={f => addFiles('customerDeck', f)} 
+        onRemove={i => removeFile('customerDeck', i)} 
+      />
+      <UploadZone 
+        label="Additional Documents" 
+        hint="Cap table, patents, letters of intent, etc. · Any format · Max 10 MB each"
+        badge="optional" 
+        files={data.additional || []}
+        onAdd={f => addFiles('additional', f)} 
+        onRemove={i => removeFile('additional', i)} 
+      />
+    </div>
+  );
+}
+
+// Success Screen
+function SuccessScreen({ trackingId, userEmail }) {
+  return (
+    <div className="success-screen">
+      <div className="success-icon">✓</div>
+      <h2>Registration Submitted!</h2>
+      <p>
+        Thank you for registering with SwanWarden. Our team will review your application 
+        and reach out within 5–7 business days.
+      </p>
+      <div className="tracking-id">
+        Tracking ID: <span>{trackingId}</span>
+      </div>
+      <p style={{fontSize:13, marginTop:8, color:'var(--accent)', fontWeight:500}}>
+        ✓ Confirmation email sent to {userEmail}
+      </p>
+      <p style={{fontSize:13, marginTop:4}}>
+        Save this ID to track your application status.
+      </p>
+    </div>
+  );
+}
+
+// ============================================================================
+// MAIN APP
+// ============================================================================
+
+function App() {
+  const [step, setStep] = useState(0);
+  const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [trackingId, setTrackingId] = useState('');
+  const [errors, setErrors] = useState({});
+  const [toastMsg, setToastMsg] = useState('');
+  const [toastVisible, setToastVisible] = useState(false);
+  const [maxVisited, setMaxVisited] = useState(0);
+
+  // Form data
+  const [company, setCompany] = useState({
+    companyName:'', industry:'', foundedYear:'', website:'', teamSize:'', 
+    stage:'', incubated:'', grantsCurrency:'USD', grants:'', 
+    investmentCurrency:'USD', externalInvestment:''
+  });
+  const [founder, setFounder] = useState({
+    fullName:'', email:'', phone:'', role:'', linkedin:''
+  });
+  const [startup, setStartup] = useState({
+    pitch:'', customer:'', problem:'', market:'', revenueModel:'', 
+    currency:'USD', arr:''
+  });
+  const [documents, setDocuments] = useState({
+    financials:[], pitchDeck:[], customerDeck:[], additional:[]
+  });
+
+  const showToast = (msg) => {
+    setToastMsg(msg);
+    setToastVisible(true);
+    setTimeout(() => setToastVisible(false), 4000);
+  };
+
+  // Validation functions
+  const validateStep1 = () => {
+    const errs = {};
+    if (!company.companyName.trim()) errs.companyName = 'Required';
+    if (!company.industry) errs.industry = 'Required';
+    if (!company.foundedYear) errs.foundedYear = 'Required';
+    if (!company.teamSize) errs.teamSize = 'Required';
+    if (!company.stage) errs.stage = 'Required';
+    if (!company.incubated) errs.incubated = 'Required';
+    return errs;
+  };
+
+  const validateStep2 = () => {
+    const errs = {};
+    if (!founder.fullName.trim()) errs.fullName = 'Required';
+    if (!founder.email.trim()) errs.email = 'Required';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(founder.email)) errs.email = 'Invalid email';
+    if (!founder.role) errs.role = 'Required';
+    return errs;
+  };
+
+  const validateStep3 = () => {
+    const errs = {};
+    if (!startup.pitch.trim()) errs.pitch = 'Required';
+    if (!startup.customer.trim()) errs.customer = 'Required';
+    if (!startup.problem.trim()) errs.problem = 'Required';
+    if (!startup.market.trim()) errs.market = 'Required';
+    return errs;
+  };
+
+  const validateStep4 = () => {
+    const errs = {};
+    if (!documents.pitchDeck || documents.pitchDeck.length === 0) {
+      errs.pitchDeck = 'Investor pitch deck is required';
+    }
+    if (!documents.customerDeck || documents.customerDeck.length === 0) {
+      errs.customerDeck = 'Customer pitch deck is required';
+    }
+    return errs;
+  };
+
+  // Navigation
+  const handleNext = () => {
+    let errs = {};
+    if (step === 0) errs = validateStep1();
+    else if (step === 1) errs = validateStep2();
+    else if (step === 2) errs = validateStep3();
+    
+    if (Object.keys(errs).length > 0) {
+      setErrors(errs);
+      showToast('⚠ Please fix the errors before continuing');
+      return;
+    }
+    
+    setErrors({});
+    setStep(step + 1);
+    setMaxVisited(Math.max(maxVisited, step + 1));
+    window.scrollTo(0, 0);
+  };
+
+  const handleBack = () => {
+    setStep(step - 1);
+    setErrors({});
+    window.scrollTo(0, 0);
+  };
+
+  const handleStepClick = (idx) => {
+    if (idx <= maxVisited) {
+      setStep(idx);
+      setErrors({});
+      window.scrollTo(0, 0);
+    }
+  };
+
+  // Email sending
+  const sendEmails = async (formData) => {
+    if (!window.emailjs || EMAIL_CONFIG.PUBLIC_KEY === 'YOUR_PUBLIC_KEY') {
+      console.warn('EmailJS not configured. Emails will not be sent.');
+      console.log('Submitted data:', JSON.stringify(formData, null, 2));
+      return { adminSent: false, userSent: false };
+    }
+
+    try {
+      // Admin notification email
+      const adminParams = {
+        to_email: EMAIL_CONFIG.ADMIN_EMAIL,
+        tracking_id: formData.trackingId,
+        company_name: formData.company.companyName,
+        industry: formData.company.industry,
+        stage: formData.company.stage,
+        team_size: formData.company.teamSize,
+        founder_name: formData.founder.fullName,
+        founder_email: formData.founder.email,
+        founder_phone: formData.founder.phone || 'Not provided',
+        founder_role: formData.founder.role,
+        elevator_pitch: formData.startup.pitch,
+        customer_persona: formData.startup.customer,
+        problem: formData.startup.problem,
+        market: formData.startup.market,
+        revenue_model: formData.startup.revenueModel || 'Not specified',
+        arr: formData.startup.arr ? `${formData.startup.currency} ${formData.startup.arr}` : 'Pre-revenue',
+        grants: formData.company.grants ? `${formData.company.grantsCurrency} ${formData.company.grants}` : 'None',
+        investment: formData.company.externalInvestment ? `${formData.company.investmentCurrency} ${formData.company.externalInvestment}` : 'None',
+        docs_investor_pitch: formData.documents.pitchDeck.map(f => f.name).join(', '),
+        docs_customer_pitch: formData.documents.customerDeck.map(f => f.name).join(', '),
+        docs_financial: formData.documents.financials.length > 0 ? formData.documents.financials.map(f => f.name).join(', ') : 'None',
+        docs_additional: formData.documents.additional.length > 0 ? formData.documents.additional.map(f => f.name).join(', ') : 'None',
+        submission_date: new Date().toLocaleString()
+      };
+
+      const adminResponse = await emailjs.send(
+        EMAIL_CONFIG.SERVICE_ID,
+        EMAIL_CONFIG.ADMIN_TEMPLATE_ID,
+        adminParams
+      );
+
+      // User confirmation email
+      const userParams = {
+        to_email: formData.founder.email,
+        to_name: formData.founder.fullName,
+        tracking_id: formData.trackingId,
+        company_name: formData.company.companyName
+      };
+
+      const userResponse = await emailjs.send(
+        EMAIL_CONFIG.SERVICE_ID,
+        EMAIL_CONFIG.USER_TEMPLATE_ID,
+        userParams
+      );
+
+      return { 
+        adminSent: adminResponse.status === 200, 
+        userSent: userResponse.status === 200 
+      };
+    } catch (error) {
+      console.error('Email sending failed:', error);
+      return { adminSent: false, userSent: false };
+    }
+  };
+
+  // Form submission
+  const handleSubmit = async () => {
+    const errs = validateStep4();
+    if (Object.keys(errs).length > 0) {
+      setErrors(errs);
+      showToast('⚠ Please upload required documents');
+      return;
+    }
+
+    setSubmitting(true);
+
+    // Generate tracking ID
+    const id = 'SW-' + Math.floor(100000 + Math.random() * 900000);
+    setTrackingId(id);
+
+    // Prepare submission data
+    const formData = {
+      trackingId: id,
+      company: company,
+      founder: founder,
+      startup: startup,
+      documents: {
+        financials: documents.financials.map(f => ({name: f.name, size: f.size})),
+        pitchDeck: documents.pitchDeck.map(f => ({name: f.name, size: f.size})),
+        customerDeck: documents.customerDeck.map(f => ({name: f.name, size: f.size})),
+        additional: documents.additional.map(f => ({name: f.name, size: f.size}))
+      },
+      submittedAt: new Date().toISOString()
+    };
+
+    // Log to console
+    console.log('=== REGISTRATION SUBMITTED ===');
+    console.log(JSON.stringify(formData, null, 2));
+    console.log('==============================');
+
+    // Send emails
+    const emailResult = await sendEmails(formData);
+
+    // Simulate processing time
+    await new Promise(resolve => setTimeout(resolve, 1500));
+
+    setSubmitting(false);
+    setSubmitted(true);
+    
+    // Show success message
+    if (emailResult.userSent) {
+      showToast('✓ Registration complete! Confirmation email sent.');
+    } else {
+      showToast('✓ Registration complete! (Email service not configured)');
+    }
+    
+    // Clear saved data
+    localStorage.removeItem('sw_step');
+    localStorage.removeItem('sw_company');
+    localStorage.removeItem('sw_founder');
+    localStorage.removeItem('sw_startup');
+
+    window.scrollTo(0, 0);
+  };
+
+  const saveProgress = () => {
+    try {
+      localStorage.setItem('sw_step', step.toString());
+      localStorage.setItem('sw_company', JSON.stringify(company));
+      localStorage.setItem('sw_founder', JSON.stringify(founder));
+      localStorage.setItem('sw_startup', JSON.stringify(startup));
+      showToast('✓ Progress saved — you can safely close this tab');
+    } catch (e) {
+      showToast('⚠ Failed to save progress');
+    }
+  };
+
+  // Load saved data on mount
+  useEffect(() => {
+    try {
+      const savedStep = localStorage.getItem('sw_step');
+      const savedCompany = localStorage.getItem('sw_company');
+      const savedFounder = localStorage.getItem('sw_founder');
+      const savedStartup = localStorage.getItem('sw_startup');
+
+      if (savedStep) setStep(parseInt(savedStep, 10));
+      if (savedCompany) setCompany(JSON.parse(savedCompany));
+      if (savedFounder) setFounder(JSON.parse(savedFounder));
+      if (savedStartup) setStartup(JSON.parse(savedStartup));
+    } catch (e) {
+      console.error('Failed to load saved data:', e);
+    }
+  }, []);
+
+  const stepComponents = [
+    <StepCompanyInfo data={company} setData={setCompany} errors={errors} />,
+    <StepFounderDetails data={founder} setData={setFounder} errors={errors} />,
+    <StepAboutStartup data={startup} setData={setStartup} errors={errors} />,
+    <StepDocuments data={documents} setData={setDocuments} />
+  ];
+
+  const stepTitles = [
+    'Company Information',
+    'Founder / Contact Details',
+    'About Your Startup',
+    'Upload Documents'
+  ];
+
+  const stepDescriptions = [
+    'Tell us about your company',
+    'Who should we contact?',
+    'What problem are you solving?',
+    'Share your pitch decks and financials'
+  ];
+
+  const progress = ((step + 1) / STEPS.length) * 100;
+  const emailConfigured = EMAIL_CONFIG.PUBLIC_KEY !== 'YOUR_PUBLIC_KEY';
+
+  if (submitted) {
+    return (
+      <div>
+        <div className="top-bar">
+          <div className="brand">
+            <span className="brand-swan">🦢</span> SwanWarden
+          </div>
+          <div className="top-bar-label">Startup Registration Portal</div>
+        </div>
+        <div className="app-container">
+          <div className="card">
+            <SuccessScreen trackingId={trackingId} userEmail={founder.email} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="top-bar">
+        <div className="brand">
+          <span className="brand-swan">🦢</span> SwanWarden
+        </div>
+        <div className="top-bar-label">Startup Registration Portal</div>
+      </div>
+
+      <div className="app-container">
+        {!emailConfigured && (
+          <div className="config-banner">
+            <div className="config-banner-icon">⚙️</div>
+            <div className="config-banner-content">
+              <div className="config-banner-title">Email Service Not Configured</div>
+              <div className="config-banner-text">
+                Form submissions will be logged to console. To receive email notifications, 
+                set up EmailJS (free) using the{' '}
+                <a href="#setup" className="config-banner-link">
+                  Setup Guide
+                </a>.
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Stepper */}
+        <div className="stepper-container">
+          <div className="stepper">
+            {STEPS.map((s, idx) => (
+              <div key={s.id} style={{position:'relative', flex:1}}>
+                {idx < STEPS.length - 1 && (
+                  <div className={`step-connector ${idx < step ? 'active' : ''}`} />
+                )}
+                <div 
+                  className={`step-item ${idx === step ? 'active' : ''} ${idx < step ? 'completed' : ''} ${idx <= maxVisited ? 'clickable' : ''}`}
+                  onClick={() => handleStepClick(idx)}
+                >
+                  <div className="step-circle">
+                    {idx < step ? '✓' : idx + 1}
+                  </div>
+                  <div className="step-label">{s.label}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="progress-bar">
+            <div className="progress-fill" style={{width: `${progress}%`}} />
+          </div>
+        </div>
+
+        {/* Card */}
+        <div className="card">
+          <div className="card-header">
+            <div className="card-header-eyebrow">Step {step + 1} of {STEPS.length}</div>
+            <h2>{stepTitles[step]}</h2>
+            <p>{stepDescriptions[step]}</p>
+          </div>
+          <div className="card-body">
+            {stepComponents[step]}
+          </div>
+          <div className="card-footer">
+            <div>
+              {step < 4 && (
+                <span 
+                  style={{fontSize:13, color:'var(--muted)', cursor:'pointer'}}
+                  onClick={saveProgress}
+                >
+                  Save & come back later
+                </span>
+              )}
+            </div>
+            <div style={{display:'flex', gap:12}}>
+              {step > 0 && (
+                <button className="btn btn-ghost" onClick={handleBack}>
+                  ← Back
+                </button>
+              )}
+              {step < 3 && (
+                <button className="btn btn-primary" onClick={handleNext}>
+                  Continue →
+                </button>
+              )}
+              {step === 3 && (
+                <button 
+                  className="btn btn-primary" 
+                  onClick={handleSubmit}
+                  disabled={submitting}
+                >
+                  {submitting ? (
+                    <>
+                      <span className="loading-spinner" />
+                      Submitting...
+                    </>
+                  ) : (
+                    'Submit Registration'
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {toastVisible && <div className="toast">{toastMsg}</div>}
+    </div>
+  );
+}
+
+ReactDOM.render(<App />, document.getElementById('root'));
+</script>
+</body>
+</html>
